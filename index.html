@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tarjeta de Raspar Sorpresa</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background-color: #1a1a1a; /* Fondo oscuro para resaltar el rojo vino */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            font-family: 'Georgia', serif;
+            overflow: hidden;
+        }
+
+        .card-container {
+            position: relative;
+            width: 100%;
+            max-width: 350px;
+            aspect-ratio: 3 / 4;
+            user-select: none;
+            -webkit-user-select: none;
+            padding: 10px;
+        }
+
+        #scratch-card {
+            position: absolute;
+            top: 0;
+            left: 0;
+            cursor: crosshair;
+            border-radius: 1.5rem;
+            touch-action: none;
+            z-index: 10;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.5);
+        }
+
+        .secret-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #fff;
+            border-radius: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 2rem;
+            z-index: 5;
+            background: linear-gradient(135deg, #fff 0%, #f9f1f1 100%);
+        }
+
+        .confetti {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        .heart-icon {
+            color: #800020;
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="flex flex-col items-center w-full max-w-lg px-4">
+    <div class="text-center mb-8">
+        <h1 class="text-2xl font-light text-white tracking-widest uppercase">Una sorpresa para ti</h1>
+    </div>
+
+    <!-- Contenedor de la Tarjeta -->
+    <div class="card-container" id="container">
+        <!-- Capa Secreta (Debajo) -->
+        <div class="secret-layer">
+            <div class="heart-icon">❤️</div>
+            <h2 class="text-3xl font-bold text-red-900 leading-tight">SASKYA ME ENCANTAS</h2>
+        </div>
+
+        <!-- Capa para Raspar (Arriba) -->
+        <canvas id="scratch-card"></canvas>
+    </div>
+
+    <div class="mt-8 text-gray-400 italic text-sm">
+        Desliza para descubrir el secreto
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('scratch-card');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const container = document.getElementById('container');
+    
+    let isDrawing = false;
+    let revealed = false;
+
+    function initCanvas() {
+        const rect = container.getBoundingClientRect();
+        canvas.width = rect.width;
+        canvas.height = rect.height;
+
+        // Color Rojo Vino (Burgundy)
+        const burgundy = '#800020';
+        
+        // Dibujar capa superior con gradiente elegante
+        const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+        gradient.addColorStop(0, '#800020'); // Rojo vino base
+        gradient.addColorStop(0.5, '#641E16'); // Tono más profundo
+        gradient.addColorStop(1, '#4A0E0E'); // Tono oscuro
+        
+        ctx.fillStyle = gradient;
+        ctx.beginPath();
+        ctx.roundRect(0, 0, canvas.width, canvas.height, 24);
+        ctx.fill();
+
+        // Añadir "ruido" sutil para textura de papel/cartón
+        ctx.fillStyle = 'rgba(255,255,255,0.05)';
+        for (let i = 0; i < 800; i++) {
+            ctx.beginPath();
+            ctx.arc(Math.random() * canvas.width, Math.random() * canvas.height, 0.5, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Borde dorado sutil
+        ctx.strokeStyle = 'rgba(212, 175, 55, 0.3)';
+        ctx.lineWidth = 5;
+        ctx.stroke();
+
+        // Texto "¡Raspa!"
+        ctx.font = 'bold 32px "Georgia", serif';
+        ctx.fillStyle = '#D4AF37'; // Color dorado metálico
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.shadowColor = 'rgba(0,0,0,0.5)';
+        ctx.shadowBlur = 4;
+        ctx.fillText('¡Raspa!', canvas.width / 2, canvas.height / 2);
+    }
+
+    function scratch(e) {
+        if (!isDrawing || revealed) return;
+
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        
+        const x = clientX - rect.left;
+        const y = clientY - rect.top;
+
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.beginPath();
+        ctx.arc(x, y, 30, 0, Math.PI * 2);
+        ctx.fill();
+
+        checkScratchedAmount();
+    }
+
+    function checkScratchedAmount() {
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const pixels = imageData.data;
+        let transparentPixels = 0;
+
+        for (let i = 0; i < pixels.length; i += 80) { // Muestreo para rendimiento
+            if (pixels[i + 3] < 128) {
+                transparentPixels++;
+            }
+        }
+
+        const totalCheckablePixels = pixels.length / 80;
+        const percent = (transparentPixels / totalCheckablePixels) * 100;
+
+        if (percent > 55 && !revealed) {
+            revealAll();
+        }
+    }
+
+    function revealAll() {
+        revealed = true;
+        canvas.style.transition = 'opacity 1s ease-out';
+        canvas.style.opacity = '0';
+        setTimeout(() => {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            celebrate();
+        }, 1000);
+    }
+
+    function celebrate() {
+        for (let i = 0; i < 50; i++) {
+            createConfetti();
+        }
+    }
+
+    function createConfetti() {
+        const colors = ['#800020', '#D4AF37', '#ffffff', '#ff4d4d'];
+        const el = document.createElement('div');
+        el.className = 'confetti';
+        el.style.left = Math.random() * 100 + '%';
+        el.style.top = '-10px';
+        el.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+        el.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+        document.body.appendChild(el);
+
+        const animation = el.animate([
+            { transform: 'translateY(0) rotate(0deg)', opacity: 1 },
+            { transform: `translateY(${window.innerHeight}px) rotate(${Math.random() * 720}deg)`, opacity: 0 }
+        ], {
+            duration: 2000 + Math.random() * 2000,
+            easing: 'cubic-bezier(0, .9, .57, 1)'
+        });
+
+        animation.onfinish = () => el.remove();
+    }
+
+    // Eventos
+    canvas.addEventListener('mousedown', () => isDrawing = true);
+    window.addEventListener('mouseup', () => isDrawing = false);
+    canvas.addEventListener('mousemove', scratch);
+
+    canvas.addEventListener('touchstart', (e) => {
+        isDrawing = true;
+        scratch(e);
+        e.preventDefault();
+    }, { passive: false });
+    canvas.addEventListener('touchend', () => isDrawing = false);
+    canvas.addEventListener('touchmove', (e) => {
+        scratch(e);
+        e.preventDefault();
+    }, { passive: false });
+
+    // Ajustar tamaño al redimensionar ventana
+    window.addEventListener('resize', initCanvas);
+
+    // Inicializar
+    window.onload = initCanvas;
+</script>
+
+</body>
+</html>
